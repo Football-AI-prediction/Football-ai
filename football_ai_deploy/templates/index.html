@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kampanalyse — Fotball-prediksjon</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --bg: #0a1210;
+    --bg-panel: #0f1c18;
+    --bg-card: #132520;
+    --line: #1f382f;
+    --pitch: #2ecc71;
+    --pitch-dim: #1c7a43;
+    --amber: #ffb627;
+    --text: #eef5f1;
+    --text-dim: #93a89e;
+    --text-faint: #5c7268;
+    --red: #ff6b6b;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(46, 204, 113, 0.08), transparent),
+      repeating-linear-gradient(0deg, transparent, transparent 79px, rgba(46,204,113,0.025) 80px);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, sans-serif;
+    min-height: 100vh;
+    padding: 32px 20px 80px;
+  }
+
+  .wrap { max-width: 760px; margin: 0 auto; }
+
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--pitch);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .eyebrow::before {
+    content: "";
+    width: 7px; height: 7px;
+    background: var(--pitch);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--pitch);
+  }
+
+  h1 {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+  }
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 15px;
+    margin: 0 0 32px;
+  }
+
+  .card {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+
+  .matchup {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 16px;
+    align-items: end;
+    margin-bottom: 20px;
+  }
+
+  .team-field label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 8px;
+  }
+
+  input[list], select {
+    width: 100%;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    padding: 12px 14px;
+    border-radius: 10px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[list]:focus, select:focus { border-color: var(--pitch); }
+  input[list]::placeholder { color: var(--text-faint); font-weight: 400; }
+
+  .vs {
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--pitch-dim);
+    font-weight: 700;
+    font-size: 13px;
+    padding-bottom: 14px;
+  }
+
+  .options-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 16px;
+    align-items: end;
+  }
+
+  .checkbox-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 13px;
+    white-space: nowrap;
+  }
+  .checkbox-field input { accent-color: var(--pitch); width: 17px; height: 17px; }
+  .checkbox-field label {
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+
+  .hint {
+    display: none;
+    font-size: 12px;
+    color: var(--amber);
+    margin-top: -8px;
+    margin-bottom: 16px;
+  }
+  .hint.show { display: block; }
+
+  .odds-toggle {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-faint);
+    cursor: pointer;
+    margin-bottom: 12px;
+    user-select: none;
+    transition: color 0.15s;
+  }
+  .odds-toggle:hover { color: var(--pitch); }
+
+  .odds-fields {
+    display: none;
+    margin-bottom: 16px;
+    padding: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+  .odds-fields.show { display: block; }
+  .odds-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .odds-row input[type="number"] {
+    width: 100%;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-radius: 8px;
+    outline: none;
+  }
+  .odds-row input[type="number"]:focus { border-color: var(--pitch); }
+  .odds-note {
+    font-size: 11px;
+    color: var(--text-faint);
+    margin: 0;
+    line-height: 1.5;
+  }
+
+  button.analyze {
+    width: 100%;
+    margin-top: 20px;
+    background: var(--pitch);
+    color: #06140c;
+    border: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 15px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.1s, background 0.15s;
+  }
+  button.analyze:hover { background: #3ee082; }
+  button.analyze:active { transform: scale(0.99); }
+  button.analyze:disabled { opacity: 0.5; cursor: wait; }
+
+  .error {
+    display: none;
+    background: rgba(255, 107, 107, 0.1);
+    border: 1px solid rgba(255, 107, 107, 0.3);
+    color: var(--red);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    margin-bottom: 20px;
+  }
+
+  /* --- Resultat-panel --- */
+  #result { display: none; }
+
+  .fixture-title {
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .fixture-comp {
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 14px;
+  }
+
+  .verdict {
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-dim);
+    margin-bottom: 20px;
+  }
+  .verdict b { color: var(--pitch); font-weight: 700; }
+
+  .elo-row {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--text-faint);
+    margin-bottom: 24px;
+  }
+  .elo-row span b { color: var(--text-dim); }
+
+  /* Sannsynlighetslinje: tre-delt scoreboard-bar */
+  .prob-bar {
+    display: flex;
+    height: 44px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    margin-bottom: 12px;
+  }
+  .prob-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    transition: flex-basis 0.5s ease;
+    position: relative;
+  }
+  .prob-seg.home { background: var(--pitch); color: #06140c; }
+  .prob-seg.draw { background: #2a3b34; color: var(--text-dim); }
+  .prob-seg.away { background: var(--amber); color: #2b1c00; }
+
+  .prob-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-faint);
+    margin-bottom: 28px;
+  }
+
+  .expected-score {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .expected-score .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-faint);
+    margin-bottom: 8px;
+  }
+  .expected-score .score {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .scores-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+  }
+  .score-chip {
+    background: var(--bg-card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 4px;
+    text-align: center;
+    position: relative;
+  }
+  .score-chip.top-pick {
+    background: rgba(46, 204, 113, 0.1);
+    border: 1px solid var(--pitch);
+  }
+  .score-chip.top-pick .sc { color: var(--pitch); }
+  .score-chip .badge {
+    display: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pitch);
+    margin-bottom: 6px;
+  }
+  .score-chip.top-pick .badge { display: block; }
+  .score-chip .sc {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    font-size: 17px;
+    margin-bottom: 4px;
+  }
+  .score-chip .pct {
+    font-size: 11px;
+    color: var(--text-faint);
+  }
+  .score-chip.top-pick .pct { color: var(--pitch); font-weight: 600; }
+  .scores-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-faint);
+    margin-bottom: 12px;
+  }
+
+  .loading {
+    display: none;
+    text-align: center;
+    color: var(--text-faint);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 20px;
+  }
+
+  footer {
+    text-align: center;
+    color: var(--text-faint);
+    font-size: 12px;
+    margin-top: 40px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  @media (max-width: 560px) {
+    .matchup { grid-template-columns: 1fr; }
+    .vs { text-align: center; padding: 4px 0; }
+    .options-row { grid-template-columns: 1fr; }
+    .scores-grid { grid-template-columns: repeat(3, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="eyebrow">Live modell &middot; 76 631 kamper</div>
+  <h1>Kampanalyse</h1>
+  <p class="subtitle">Velg to lag, så beregner modellen sannsynligheter basert på Elo, form, head-to-head og skuddstatistikk.</p>
+
+  <div class="card">
+    <div class="error" id="error"></div>
+
+    <div class="matchup">
+      <div class="team-field">
+        <label for="home_team">Hjemmelag</label>
+        <input list="teams" id="home_team" placeholder="F.eks. Liverpool" autocomplete="off">
+      </div>
+      <div class="vs">VS</div>
+      <div class="team-field">
+        <label for="away_team">Bortelag</label>
+        <input list="teams" id="away_team" placeholder="F.eks. Man United" autocomplete="off">
+      </div>
+    </div>
+
+    <datalist id="teams">
+      {% for team in teams %}
+      <option value="{{ team }}">
+      {% endfor %}
+    </datalist>
+
+    <div class="options-row">
+      <div class="team-field">
+        <label for="competition">Konkurranse</label>
+        <select id="competition" onchange="handleCompetitionChange()">
+          {% for comp in competitions %}
+          <option value="{{ comp }}">{{ comp }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="checkbox-field">
+        <input type="checkbox" id="neutral">
+        <label for="neutral">Nøytral bane</label>
+      </div>
+    </div>
+    <div class="hint" id="neutral-hint"></div>
+
+    <div class="odds-toggle" onclick="toggleOdds()">
+      <span id="odds-toggle-icon">+</span> Har du ekte odds fra en bookmaker? (valgfritt)
+    </div>
+    <div class="odds-fields" id="odds-fields">
+      <div class="odds-row">
+        <div class="team-field">
+          <label for="odds_home">Hjemmeseier</label>
+          <input type="number" step="0.01" min="1.01" id="odds_home" placeholder="f.eks. 1.85">
+        </div>
+        <div class="team-field">
+          <label for="odds_draw">Uavgjort</label>
+          <input type="number" step="0.01" min="1.01" id="odds_draw" placeholder="f.eks. 3.60">
+        </div>
+        <div class="team-field">
+          <label for="odds_away">Borteseier</label>
+          <input type="number" step="0.01" min="1.01" id="odds_away" placeholder="f.eks. 4.20">
+        </div>
+      </div>
+      <p class="odds-note">Skriv inn desimalodds fra en bookmaker for en reell, kommende kamp. Modellen bruker dette som en ekstra faktor, siden markedet ofte priser inn informasjon (skader, laguttak) som vi ellers ikke har tilgang til.</p>
+    </div>
+
+    <button class="analyze" id="submitBtn" onclick="analyze()">Analyser kampen</button>
+  </div>
+
+  <div class="loading" id="loading">beregner sannsynligheter&hellip;</div>
+
+  <div class="card" id="result">
+    <div class="fixture-title" id="r-title"></div>
+    <div class="fixture-comp" id="r-comp"></div>
+    <div class="verdict" id="r-verdict"></div>
+    <div class="elo-row">
+      <span>Elo hjemme: <b id="r-elo-home"></b></span>
+      <span>Elo borte: <b id="r-elo-away"></b></span>
+    </div>
+
+    <div class="prob-bar">
+      <div class="prob-seg home" id="seg-home"></div>
+      <div class="prob-seg draw" id="seg-draw"></div>
+      <div class="prob-seg away" id="seg-away"></div>
+    </div>
+    <div class="prob-labels">
+      <span>Hjemmeseier</span>
+      <span>Uavgjort</span>
+      <span>Borteseier</span>
+    </div>
+
+    <div class="expected-score">
+      <div class="label">Forventet resultat</div>
+      <div class="score" id="r-expected"></div>
+    </div>
+
+    <div class="scores-label">Mest sannsynlige eksakte resultater</div>
+    <div class="scores-grid" id="r-scores"></div>
+  </div>
+
+  <footer>Prediksjonene er statistiske estimater, ikke garantier &mdash; fotball er uforutsigbart av natur.</footer>
+</div>
+
+<script>
+// Konkurranser der kamper som hovedregel spilles på nøytral bane, siden
+// ingen av lagene "eier" arenaen (unntatt evt. vertsnasjonens egne kamper).
+const NEUTRAL_BY_DEFAULT = ["Landskamp - VM sluttspill", "Landskamp - kontinentalmesterskap"];
+
+function handleCompetitionChange() {
+  const competition = document.getElementById('competition').value;
+  const neutralCheckbox = document.getElementById('neutral');
+  const hint = document.getElementById('neutral-hint');
+
+  if (NEUTRAL_BY_DEFAULT.includes(competition)) {
+    neutralCheckbox.checked = true;
+    hint.textContent = 'Krysset av automatisk siden turneringen normalt spilles på nøytral bane. Fjern haken hvis dette er en kamp for vertsnasjonen.';
+    hint.classList.add('show');
+  } else {
+    neutralCheckbox.checked = false;
+    hint.classList.remove('show');
+  }
+}
+
+function toggleOdds() {
+  const fields = document.getElementById('odds-fields');
+  const icon = document.getElementById('odds-toggle-icon');
+  fields.classList.toggle('show');
+  icon.textContent = fields.classList.contains('show') ? '−' : '+';
+}
+
+async function analyze() {
+  const homeTeam = document.getElementById('home_team').value.trim();
+  const awayTeam = document.getElementById('away_team').value.trim();
+  const competition = document.getElementById('competition').value;
+  const neutral = document.getElementById('neutral').checked;
+  const oddsHome = document.getElementById('odds_home').value;
+  const oddsDraw = document.getElementById('odds_draw').value;
+  const oddsAway = document.getElementById('odds_away').value;
+
+  const errorBox = document.getElementById('error');
+  const resultBox = document.getElementById('result');
+  const loadingBox = document.getElementById('loading');
+  const btn = document.getElementById('submitBtn');
+
+  errorBox.style.display = 'none';
+  resultBox.style.display = 'none';
+  loadingBox.style.display = 'block';
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ home_team: homeTeam, away_team: awayTeam, competition, neutral,
+                              odds_home: oddsHome, odds_draw: oddsDraw, odds_away: oddsAway })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      errorBox.textContent = data.error || 'Noe gikk galt.';
+      errorBox.style.display = 'block';
+      return;
+    }
+
+    document.getElementById('r-title').textContent = `${data.home_team} vs ${data.away_team}`;
+    document.getElementById('r-comp').textContent = data.competition +
+      (data.used_real_odds ? ' · basert på ekte odds' : '');
+    document.getElementById('r-elo-home').textContent = data.elo_home;
+    document.getElementById('r-elo-away').textContent = data.elo_away;
+
+    const outcomes = [
+      { label: `${data.home_team} vinner`, pct: data.p_home_win },
+      { label: 'Uavgjort', pct: data.p_draw },
+      { label: `${data.away_team} vinner`, pct: data.p_away_win },
+    ];
+    const topOutcome = outcomes.reduce((a, b) => (b.pct > a.pct ? b : a));
+    const topScore = data.top_scores[0];
+    document.getElementById('r-verdict').innerHTML =
+      `Mest sannsynlig: <b>${topOutcome.label}</b> (${topOutcome.pct}%) &middot; mest sannsynlige resultat <b>${topScore.score}</b> (${topScore.pct}%)`;
+
+    const segHome = document.getElementById('seg-home');
+    const segDraw = document.getElementById('seg-draw');
+    const segAway = document.getElementById('seg-away');
+    segHome.style.flexBasis = data.p_home_win + '%';
+    segDraw.style.flexBasis = data.p_draw + '%';
+    segAway.style.flexBasis = data.p_away_win + '%';
+    segHome.textContent = data.p_home_win + '%';
+    segDraw.textContent = data.p_draw + '%';
+    segAway.textContent = data.p_away_win + '%';
+
+    document.getElementById('r-expected').textContent =
+      `${data.expected_home_goals.toFixed(2)} — ${data.expected_away_goals.toFixed(2)}`;
+
+    const scoresGrid = document.getElementById('r-scores');
+    scoresGrid.innerHTML = '';
+    data.top_scores.forEach((s, i) => {
+      const chip = document.createElement('div');
+      chip.className = 'score-chip' + (i === 0 ? ' top-pick' : '');
+      chip.innerHTML = `<div class="badge">Mest sannsynlig</div><div class="sc">${s.score}</div><div class="pct">${s.pct}%</div>`;
+      scoresGrid.appendChild(chip);
+    });
+
+    resultBox.style.display = 'block';
+  } catch (e) {
+    errorBox.textContent = 'Klarte ikke å kontakte serveren. Sjekk at app.py kjører.';
+    errorBox.style.display = 'block';
+  } finally {
+    loadingBox.style.display = 'none';
+    btn.disabled = false;
+  }
+}
+
+document.getElementById('home_team').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('away_team').focus();
+});
+document.getElementById('away_team').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+
+handleCompetitionChange();
+</script>
+</body>
+</html>
